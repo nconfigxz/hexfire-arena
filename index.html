@@ -801,6 +801,8 @@ function buildPablo(lod){
    put(a[0],a[1]);put(b[0],b[1]);put(c[0],c[1]);put(a[0],a[1]);put(c[0],c[1]);put(d[0],d[1]);
   }
  }
+ // bigger head: uniform scale about head pivot (rig attachment stays on torso)
+ for(let i=0;i<head.v.length;i+=10){head.v[i]*=1.22;head.v[i+1]*=1.22;head.v[i+2]*=1.22;}
  // ===== CUT VARIANTS + CAPS (ragdoll / gibs) =====
  const torsoN=pFlat(torso,-9,.562),torsoU=pClip(torso,.300,9,-.30),torsoL=pClip(torso,-9,.300,0);
  const headC=pFlat(head,0,9),uarmT=pFlat(uarm,-9,.002),uarmB=pFlat(uarm,-.288,9),uarmTB=pFlat(uarm,-.288,.002);
