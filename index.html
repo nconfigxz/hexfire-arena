@@ -1006,11 +1006,13 @@ void main(){vec4 w=M*vec4(p,1);W=w.xyz;N=normalize(mat3(M)*n);C=c;T=m;L=p*ts;LN=
 const FS=`#version 300 es
 precision highp float;precision highp sampler2DArray;
 in vec3 W,N,C,L,LN;in vec4 S,D;in vec2 fUV;flat in float T;out vec4 o;
-uniform sampler2DArray tex;uniform sampler2D sm,dm,faceTex,faceTex2,faceTex3,faceTex4,faceTex5;uniform vec3 sun,sunCol,amb,eye,fogCol,tint;uniform float fog,time,cov,hasDyn,emit,sq;uniform vec4 lp[4];uniform vec3 lc[4];
+uniform sampler2DArray tex;uniform sampler2D sm,dm,faceTex,faceTex2,faceTex3,faceTex4,faceTex5;uniform vec3 sun,sunCol,amb,eye,fogCol,tint;uniform float fog,time,cov,hasDyn,emit,sq,flatW;uniform vec4 lp[4];uniform vec3 lc[4];
 ${NOISE}
 float shadow(sampler2D s,vec4 q,float bias){vec3 p=q.xyz/q.w*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z<0.||p.z>1.)return 1.;vec2 px=1./vec2(textureSize(s,0));float ref=p.z-bias,a=0.;if(sq<1.5)return step(ref,texture(s,p.xy).r);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)a+=step(ref,texture(s,p.xy+vec2(x,y)*px).r);return a/9.;}
-void main(){vec3 n=normalize(N),an=abs(LN);vec2 uv=an.y>an.x&&an.y>an.z?L.xz:an.x>an.z?vec2(L.z,-L.y):vec2(L.x,-L.y);
+void main(){if(sq<.5&&T<23.5){vec3 k=normalize(N);
+  if(flatW>.5){vec3 a=abs(k);o=vec4(vec3(a.y>a.x&&a.y>a.z?(k.y>0.?.94:.62):a.x>a.z?.82:.72),1);}else o=vec4(C*tint*(.8+.2*k.y),1);return;}
+ vec3 n=normalize(N),an=abs(LN);vec2 uv=an.y>an.x&&an.y>an.z?L.xz:an.x>an.z?vec2(L.z,-L.y):vec2(L.x,-L.y);
  vec3 base;if(T>23.5){vec4 ft=T>27.5?texture(faceTex5,fUV):T>26.5?texture(faceTex4,fUV):T>25.5?texture(faceTex3,fUV):T>24.5?texture(faceTex2,fUV):texture(faceTex,fUV);if(ft.a<.28)discard;base=ft.rgb*C*tint;base*=base;}
  else{base=texture(tex,vec3(uv,T)).rgb*C*tint;base*=base;if(T==19.){o=vec4(sqrt(base*(1.5+emit)),1);return;}}
  float nl=max(dot(n,sun),0.),sh=1.;
@@ -1031,7 +1033,7 @@ out vec2 uv;void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=ve
 const SKY=`#version 300 es
 precision highp float;in vec2 uv;out vec4 o;uniform mat4 inv;uniform vec3 eye,sun,sunCol,top,hor;uniform float time,cov,lo;
 ${NOISE}
-void main(){if(lo>.5){o=vec4(mix(hor,top,uv.y*.7),1);return;}vec4 q=inv*vec4(uv*2.-1.,1,1);vec3 d=normalize(q.xyz/q.w-eye);float h=max(d.y,0.);vec3 col=mix(hor,top,pow(h,.55));float s=max(dot(d,sun),0.);
+void main(){if(lo>.5){o=vec4(1);return;}vec4 q=inv*vec4(uv*2.-1.,1,1);vec3 d=normalize(q.xyz/q.w-eye);float h=max(d.y,0.);vec3 col=mix(hor,top,pow(h,.55));float s=max(dot(d,sun),0.);
  col+=sunCol*(pow(s,900.)*2.+pow(s,12.)*.25);
  if(lo<.5&&d.y>.02){vec2 p=eye.xz+d.xz*((60.-eye.y)/d.y);p=floor(p/1.6)*1.6;float c=clouds(p,time,cov)*smoothstep(.02,.2,d.y);vec3 cc=mix(hor*.85+.15,vec3(1),.55)*(.85+.25*s);col=mix(col,cc,c*.85);}
  o=vec4(col,1);}`;
@@ -1126,8 +1128,8 @@ function render(s){
  gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.sunCol,def.sunCol);gl.uniform3fv(u.amb,def.amb);gl.uniform3fv(u.eye,s.eye);gl.uniform3fv(u.fogCol,def.hor);gl.uniform1f(u.fog,def.fog);gl.uniform1f(u.time,s.time);gl.uniform1f(u.cov,def.cloud);
  const lp=new Float32Array(16),lc=new Float32Array(12);s.lights.slice(0,4).forEach((l,i)=>{lp.set([...l.p,l.r],i*4);lc.set(l.c,i*3)});gl.uniform4fv(u.lp,lp);gl.uniform3fv(u.lc,lc);
  for(const c of chunks){if(c.det){const dx=Math.max(c.a[0]-s.eye[0],0,s.eye[0]-c.b[0]),dz=Math.max(c.a[2]-s.eye[2],0,s.eye[2]-c.b[2]);if(Math.hypot(dx,dz)>Q.det){stats.culled++;continue}}
-  if(!visible(c,VP)||Cull.chunkHidden(c,s.eye)){stats.culled++;continue}draw({mesh:c,model:I})}
- for(const e of s.ents){if(e.pos){const p=e.pos;if(!visible({a:[p[0]-1,p[1]-.5,p[2]-1],b:[p[0]+1,p[1]+2.4,p[2]+1]},VP)){stats.culled++;continue}}draw(e)}
+  if(!visible(c,VP)||Cull.chunkHidden(c,s.eye)){stats.culled++;continue}gl.uniform1f(u.flatW,1);draw({mesh:c,model:I})}
+ gl.uniform1f(u.flatW,0);for(const e of s.ents){if(e.pos){const p=e.pos;if(!visible({a:[p[0]-1,p[1]-.5,p[2]-1],b:[p[0]+1,p[1]+2.4,p[2]+1]},VP)){stats.culled++;continue}}draw(e)}
  // sky fills untouched pixels
  gl.useProgram(prog.sky.p);gl.uniform1f(prog.sky.u.lo,Q.sq?0:1);const k=prog.sky.u;gl.uniformMatrix4fv(k.inv,false,M4.inv(VP));gl.uniform3fv(k.eye,s.eye);gl.uniform3fv(k.sun,sun);gl.uniform3fv(k.sunCol,def.sunCol);gl.uniform3fv(k.top,def.sky);gl.uniform3fv(k.hor,def.hor);gl.uniform1f(k.time,s.time);gl.uniform1f(k.cov,def.cloud);
  gl.depthMask(false);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
