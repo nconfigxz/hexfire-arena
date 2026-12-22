@@ -2640,7 +2640,7 @@ function previewMap(i){if(!Game.S.on){MAP=buildMap(i);R.loadMap()}}
 // ---------- multiplayer (host-authoritative WebRTC data channels via PeerJS cloud broker)
 const MP=(()=>{
  const PID='hexfire-arena-v1-',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',MAXP=5;
- const OPTS={host:'0.peerjs.com',port:443,path:'/',secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+ const OPTS={host:'0.peerjs.com',port:443,path:'/',secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:free.expressturn.com:3478','turn:free.expressturn.com:3478?transport=tcp'],username:'000000002113387816',credential:'PD9P+JyNzU9FYFvhmVetcybpWrY='}]}};
  const M={mode:null,busy:false,status:'',toast:'',invite:'',joinCode:'',code:'',peer:null,pending:null,host:null,conn:null,guests:[],room:null,myId:0,lobby:false,inGame:false,nextId:100,lastSnap:0,inAcc:0,force:false,timers:[],toastT:0,lastHost:0,hb:0};
  const nm=(s,fb)=>String(s||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,12)||fb||'PLAYER';
  const norm=s=>{s=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(s.startsWith('HX'))s=s.slice(2);return s.slice(0,4)};
@@ -2816,7 +2816,7 @@ const MP=(()=>{
    if(M.pending===p){clearTimeout(to);detach(p);destroyPeer(p);M.pending=null}
    cleanup();M.busy=false;M.mode=null;M.status=msg;if(screen=='mpjoin')pages.mpjoin();
   };
-  const to=setTimeout(()=>{if(M.pending===p)fail('CONNECTION TIMED OUT')},15000);M.timers.push(to);
+  const to=setTimeout(()=>{if(M.pending===p)fail('CONNECTION TIMED OUT')},30000);M.timers.push(to);
   p.on('open',()=>{
    if(M.pending!==p)return;
    let conn;try{conn=p.connect(PID+c,{reliable:true,metadata:{name:nm(CFG.name)}})}catch(e){fail('COULD NOT CONNECT');return}
