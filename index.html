@@ -1525,7 +1525,7 @@ function movement(e,dt){
   if(e.jumpBuf>0){e.v[1]=JUMP;e.ground=false;e.jumpBuf=0;if(e.slideT>0){stopSlide(e);e.slideT=0;e.slideCd=.1;const b=Math.min(hs+1.2,16)/(hs||1);e.v[0]*=b;e.v[2]*=b}else if(hs>RUN*.9){const b=Math.min(hs*1.045,15)/hs;e.v[0]*=b;e.v[2]*=b}e.jmpK=1;step(e,'jump')}
   if(hs>3&&e.slideT<=0&&e.ground){e.stride=(e.stride||0)+hs*dt;if(e.stride>2.4){e.stride=0;step(e,'step_'+(e.p[1]>.3&&MAP.idx!=1?'metal':MAP.def.surf)+(Math.random()*3|0))}}
  }else{
-  e.airT=(e.airT||0)+dt;if(e.slideT>0){stopSlide(e);e.slideT=0}accel(e.v,dx,dz,1.15,70,dt);if(hs<RUN*.7)accel(e.v,dx,dz,RUN*.7,3,dt);
+  e.airT=(e.airT||0)+dt;if(e.slideT>0){stopSlide(e);e.slideT=0}accel(e.v,dx,dz,1.15,70,dt);if(e.padF&&(dx||dz)){const k=Math.min(1,dt*4),m=Math.hypot(dx,dz);e.v[0]+=(dx/m*9-e.v[0])*k;e.v[2]+=(dz/m*9-e.v[2])*k}if(hs<RUN*.7)accel(e.v,dx,dz,RUN*.7,3,dt);
   const w=wallProbe(e);e.wallSlide=false;
   if(w&&e.airT>.1){e.wallT=.18;e.wallN=w.n;
    const top=w.box.b[1]-e.p[1];
@@ -1543,7 +1543,8 @@ function movement(e,dt){
  const h=(e.slideT>0||I.crouch&&e.ground)?1.1:1.8;if(h>e.h){if(!overlap(e.p[0],e.p[1]+.01,e.p[2],h))e.h=h}else e.h=h;
  e.v[1]-=GRAV*dt;e.wasAir=!e.ground;const fall=e.v[1];moveEnt(e,dt);
  if(e.ground&&e.wasAir&&fall<-4)e.landK=clamp((-fall-2)/9,0,1);if(e.ground&&e.wasAir&&fall<-5)step(e,'land');
- for(const pd of MAP.pads)if(e.p[1]<.4&&Math.hypot(e.p[0]-pd.p[0],e.p[2]-pd.p[2])<1&&e.v[1]<5){const T=1.15;e.v=[(pd.t[0]-e.p[0])/T,(pd.t[1]-e.p[1])/T+GRAV*T/2,(pd.t[2]-e.p[2])/T];e.ground=false;e.airT=.01;step(e,'pad')}
+ e.padF=0;
+ for(const pd of MAP.pads)if(e.p[1]<.4&&Math.hypot(e.p[0]-pd.p[0],e.p[2]-pd.p[2])<1&&e.v[1]<5){const T=1.15;e.v=[(pd.t[0]-e.p[0])/T,(pd.t[1]-e.p[1])/T+GRAV*T/2,(pd.t[2]-e.p[2])/T];if(!e.bot){const m=Math.hypot(dx,dz),ux=m>.1?dx/m:-Math.sin(e.yaw),uz=m>.1?dz/m:-Math.cos(e.yaw);e.v[0]=ux*9;e.v[2]=uz*9;e.padF=1}e.ground=false;e.airT=.01;step(e,'pad')}
  if(e.p[1]<-10)damage(e,999,null,'the void');
 }
 // ---------- effects
@@ -1733,7 +1734,7 @@ function weapons(e,dt){
  if(e.cool<=0&&am.clip>0){
   if(e.burst>0){e.burst--;shoot(e,w);if(!e.burst)e.cool=.28}
   else if(w.auto==3){if(fp){e.burst=2;shoot(e,w)}}
-  else if(w.auto?I.fire:fp||e.bot&&I.fire)shoot(e,w)}
+  else if(w.auto||w.cls=='pistol'?I.fire:fp||e.bot&&I.fire)shoot(e,w)}
  else if(e.cool<=0&&gun&&am.clip<=0&&am.res<=0&&fp){Sound.play('empty_'+w.id,{vol:.5});e.cool=.3}
 }
 let stT=0;
@@ -1795,7 +1796,7 @@ function update(dt){
  if(S.death)S.death.t+=dt;
 }
 function addHuman(id,name,chIdx,load){const e=mkEnt(id,false,clamp(chIdx|0,0,CHARS.length-1),Array.isArray(load)?load.slice(0,4).map((x,i)=>ITEMS[x]?x:CFG.load[i]||'p9'):CFG.load.slice());e.bot=false;e.ai=null;e.remote=true;e.name=name||'PLAYER';S.ents.push(e);spawn(e);return e}
-return{S,start,update,spawn,addHuman,eye,item,damage,banner,trace,say,wallProbe,GG};
+return{S,movement,start,update,spawn,addHuman,eye,item,damage,banner,trace,say,wallProbe,GG};
 })();
 // perception, aim, tactics; adapts to the map (kill heatmap, pickups) and to the player (engagement range, skill)
 const Bots=(()=>{
@@ -2684,7 +2685,7 @@ const MP=(()=>{
  const safeLoad=l=>[0,1,2,3].map(i=>l&&ITEMS[l[i]]?l[i]:CFG.load[i]);
  const PUB='https://nconfigxz.github.io/hexfire-arena/';
  const link=()=>((/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))?location.href.split(/[?#]/)[0]:PUB)+'?room=HX-'+M.code;
- const send=(c,m)=>{if(!c)return false;try{if(c.open){c.send(m);return true}}catch(e){}return false};
+ const send=(c,m)=>{if(!c)return false;try{if(m&&m.t=='snap'&&c.dataChannel&&c.dataChannel.bufferedAmount>48000)return false;if(c.open){c.send(m);return true}}catch(e){}return false};
  const detach=c=>{if(!c)return;try{c.removeAllListeners?.()}catch(e){}};
  const destroyPeer=p=>{if(!p)return;detach(p);try{p.destroy()}catch(e){}};
  const roster=()=>[{id:0,name:nm(CFG.name,'HOST'),host:true},...M.guests.filter(g=>g.joined).map(g=>({id:g.id,name:g.name}))];
@@ -3009,7 +3010,7 @@ const MP=(()=>{
   const k=1-Math.exp(-dt*24),ka=1-Math.exp(-dt*22);
   for(const e of S.ents){
    const tp=e._tp;
-   if(tp){const dx=tp[0]-e.p[0],dy=tp[1]-e.p[1],dz=tp[2]-e.p[2];if(dx*dx+dy*dy+dz*dz>16){e.p[0]=tp[0];e.p[1]=tp[1];e.p[2]=tp[2]}else{e.p[0]+=dx*k;e.p[1]+=dy*k;e.p[2]+=dz*k}}
+   if(tp){if(tp!==e._lp){e._lp=tp;e._age=0}e._age+=dt;const x=e!==S.player&&e.alive&&e.v?Math.min(.15,e._age):0,dx=tp[0]+(x?e.v[0]*x:0)-e.p[0],dy=tp[1]-e.p[1],dz=tp[2]+(x?e.v[2]*x:0)-e.p[2];if(dx*dx+dy*dy+dz*dz>16){e.p[0]=tp[0];e.p[1]=tp[1];e.p[2]=tp[2]}else{e.p[0]+=dx*k;e.p[1]+=dy*k;e.p[2]+=dz*k}}
    if(e._ty!=null&&e!==S.player){e.yaw+=wrapA(e._ty-e.yaw)*ka;e.pitch+=(e._tpt-e.pitch)*ka}
    if(e.alive&&e.ground)e.phase=(e.phase||0)+Math.hypot(e.v[0],e.v[2])*dt*1.45;
   }
@@ -3028,12 +3029,28 @@ const MP=(()=>{
   if(isTouch())document.documentElement.requestFullscreen?.().catch(()=>{});
  }
  M.isGuest=()=>M.mode=='guest'&&M.inGame;
+ function predict(S,P,dt){
+  if(!P.alive||S.over||S.count>0){P._pr=null;return}
+  try{
+   const tp=P._tp;let q=P._pr;
+   if(!q||(tp&&Math.hypot(tp[0]-q.p[0],tp[1]-q.p[1],tp[2]-q.p[2])>5)){q=P._pr={...P,p:(tp||P.p).slice(),v:P.v.slice(),slideT:0,slideCd:0,wallT:0,runT:0,airT:0,jumpBuf:0,slideSnd:null,hist:[],seen:tp,off:0}}
+   q.inp=P.inp;q.yaw=P.yaw;q.pitch=P.pitch;q.slot=P.slot;q.load=P.load;q.adsT=P.adsT;q.alive=true;
+   for(let t=Math.min(dt,.1);t>1e-4;t-=1/60)Game.movement(q,Math.min(t,1/60));
+   const now=performance.now();q.hist.push([now,q.p[0],q.p[1],q.p[2]]);while(q.hist.length&&now-q.hist[0][0]>1000)q.hist.shift();
+   // correct only if the host's position is off the path we actually took
+   if(tp&&tp!==q.seen){q.seen=tp;let best=1e9,d=[0,0,0];for(const h of q.hist){const x=tp[0]-h[1],y=tp[1]-h[2],z=tp[2]-h[3],l=Math.hypot(x,y,z);if(l<best){best=l;d=[x,y,z]}}
+    q.off=best>.5?q.off+1:0;
+    if(best>.5){const f=q.off>6?.5:.15;for(let i=0;i<3;i++){q.p[i]+=d[i]*f;for(const h of q.hist)h[i+1]+=d[i]*f}}}
+   for(let i=0;i<3;i++){P.p[i]=q.p[i];P.v[i]=q.v[i]}P.h=q.h;P.ground=q.ground;P.slideT=q.slideT;
+  }catch(e){P._pr=null}
+ }
  M.guestTick=function(dt){
   if(M.mode!='guest'||!M.inGame)return;
   smooth(dt);
   if(screen!='play')return;
   const S=Game.S,P=S.player;if(!P)return;
   input();
+  predict(S,P,dt);
   M.inAcc+=dt;
   if(M.inAcc<1/30&&!M.force)return;
   M.inAcc=0;M.force=false;
