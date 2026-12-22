@@ -1686,7 +1686,7 @@ function kill(v,by,weapon,head,pen){
   if(S.mode=='gungame'){by.tier++;if(by.tier>=GG.length){end(by);return}const w=GG[by.tier];by.load=GUNS[w]?[w,w,'knife','frag']:by.load;refill(by);by.slot=null;equip(by,GUNS[w]?0:2);if(by==P){Sound.announce('up');banner('WEAPON '+(by.tier+1)+'/'+GG.length)}}
   else if(by.kills>=S.limit){end(by);return}}
  else if(S.mode=='ffa')v.kills--;
- const top=[...S.ents].sort((a,b)=>b.kills-a.kills);const ld=top[0].kills>top[1].kills?top[0]:null;
+ const top=[...S.ents].sort((a,b)=>b.kills-a.kills);const ld=!top[1]||top[0].kills>top[1].kills?top[0]:null;
  if(ld!=S.leader){if(ld==P)Sound.announce('lead');else if(S.leader==P)Sound.announce('lost');S.leader=ld}
  if(v==P){S.death={by:by&&by!=v?by.name:'yourself',w:weapon,t:0};UI.onDeath()}}
 function banner(t){S.msg=t;S.msgT=1.6}
@@ -3284,6 +3284,7 @@ function frame(now){
  Cull.tick();const S=Game.S,live=S.on&&!UI.paused;let t0=performance.now();
  if(live&&UI.MP.isGuest()){UI.MP.guestTick(dt)}else if(live){acc+=dt;while(acc>=STEP){UI.input();UI.MP.hostInputs();Game.update(STEP);acc-=STEP;for(const e of S.ents)e.phase=(e.phase||0)+(e.ground?Math.hypot(e.v[0],e.v[2])*STEP*1.45:0)}UI.MP.hostTick(dt)}
  const t1=performance.now();prof.sim+=t1-t0;
+ if(live&&!S.over&&S.player&&!S.player.alive&&document.getElementById('death').style.display!='flex'){S.death=S.death||{by:'yourself',w:'',t:0};UI.onDeath()}
  const ents=[],casters=[];let vm=[],cam,dim=1,flashv=0,dmg=0,scope=0;
  if(S.on){const P=S.player,e=Game.eye(P),hs=Math.hypot(P.v[0],P.v[2]),w=Game.item(P),ads=smooth(P.adsT||0),scoped=GUNS[w.id]&&View.weapon(w.id).scoped;
   // camera rig: spring-smoothed motion (inertia, strafe bank, turn lean, land/jump dip, slide shake)
@@ -3315,6 +3316,7 @@ const sync=()=>{o.style.display=isTouch()&&!on()?'flex':'none';};window.__fsGate
 b.onclick=async()=>{const d=document.documentElement;try{await(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}catch{}try{await screen.orientation.lock('landscape')}catch{}sync()};
 for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,sync);sync()})();
 </script><script>
+addEventListener('error',e=>{let d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#600;color:#fff;font:12px monospace;padding:8px';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent='ERROR: '+e.message+' @'+e.lineno+':'+e.colno});
 (()=>{
  if(!/^https?:/.test(location.protocol))return;
  let first=null,shown=false,busy=false;
