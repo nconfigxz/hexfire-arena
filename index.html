@@ -1512,6 +1512,10 @@ function accel(v,dx,dz,wish,a,dt){const cur=v[0]*dx+v[2]*dz,add=wish-cur;if(add<
 function noise(p,r){S.noises.push({p:p.slice(),r,t:.60});if(S.noises.length>24)S.noises.shift()}
 function step(e,s){const sound={pos:e.bot?e.p:null};const out=Sound.play(s,e.bot?{pos:e.p.slice(),vol:.8}:{vol:.5});if(S.player&&e===S.player){const r=s=='slide'?16:s=='land'?12:s=='jump'?9:s.startsWith('step_')?(e.h<1.5?4:8):0;if(r)noise(e.p,r)}return out}
 function stopSlide(e){if(e.slideSnd){try{e.slideSnd.stop()}catch{}e.slideSnd=null}}
+let slLen=0;
+function slideDur(){if(slLen)return slLen;const b=Sound.buffer('slide');if(!b)return 1.25;
+ const d=b.getChannelData(0),w=b.sampleRate/20|0,v=[];for(let i=0;i<d.length;i+=w){let q=0;for(let j=i;j<i+w&&j<d.length;j++)q+=d[j]*d[j];v.push(Math.sqrt(q/w))}
+ const max=Math.max(...v);let n=v.length;while(n>1&&v[n-1]<max*.12)n--;return slLen=Math.min(3,Math.max(.6,n/20))}
 function movement(e,dt){
  const I=e.inp,sy=Math.sin(e.yaw),cy=Math.cos(e.yaw);let dx=(I.mx||0)*cy-(I.mz||0)*sy,dz=-(I.mx||0)*sy-(I.mz||0)*cy;const l=Math.hypot(dx,dz);if(l>1){dx/=l;dz/=l}
  const jp=I.jump&&!e.jumpHeld,cp=I.crouch&&!e.crouchHeld;e.jumpHeld=I.jump;e.crouchHeld=I.crouch;
@@ -1519,8 +1523,8 @@ function movement(e,dt){
  if(jp)e.jumpBuf=.12;else e.jumpBuf=(e.jumpBuf||0)-dt;e.slideCd-=dt;
  const hs=Math.hypot(e.v[0],e.v[2]);
  if(e.ground){e.airT=0;e.lastWall=null;e.runT=0;e.wallRun=false;e.wallSlide=false;e.wjChain=0;
-  if((cp||I.crouch&&e.wasAir)&&hs>5.5&&e.slideCd<=0&&e.slideT<=0){e.slideT=1.25;e.slNew=1;const b=Math.min(Math.max(hs+2.6,11),Math.max(hs,14))/hs;e.v[0]*=b;e.v[2]*=b;e.slKick=1;e.slideSnd=step(e,'slide')}
-  if(e.slideT>0){e.slideT-=dt;if(e.slideT<=0)stopSlide(e);const k=Math.max(0,1-dt*(e.slideT>.75?.15:1.1));e.v[0]*=k;e.v[2]*=k;e.v[0]+=dx*dt*3;e.v[2]+=dz*dt*3;const stop=!e.slNew&&(cp||!e.bot&&(I.ads&&!e.adsWas||I.reload&&!e.relWas));e.slNew=0;if(stop||Math.hypot(e.v[0],e.v[2])<4){e.slideT=0;e.slideCd=.25;stopSlide(e)}e.adsWas=I.ads;e.relWas=I.reload}
+  if((cp||I.crouch&&e.wasAir)&&hs>5.5&&e.slideCd<=0&&e.slideT<=0){e.slideT=e.slDur=slideDur();e.slNew=1;const b=Math.min(Math.max(hs+2.6,11),Math.max(hs,14))/hs;e.v[0]*=b;e.v[2]*=b;e.slKick=1;e.slideSnd=step(e,'slide')}
+  if(e.slideT>0){e.slideT-=dt;if(e.slideT<=0)stopSlide(e);const D=e.slDur||1.25,k=Math.max(0,1-dt*(e.slideT>D*.65?.15:Math.log(2.4)/(D*.65)));e.v[0]*=k;e.v[2]*=k;e.v[0]+=dx*dt*3;e.v[2]+=dz*dt*3;const stop=!e.slNew&&(cp||!e.bot&&(I.ads&&!e.adsWas||I.reload&&!e.relWas));e.slNew=0;if(stop||Math.hypot(e.v[0],e.v[2])<2){e.slideT=0;e.slideCd=.25;stopSlide(e)}e.adsWas=I.ads;e.relWas=I.reload}
   else{if(e.jumpBuf<=0){const f=Math.max(0,hs-Math.max(hs,3)*11*dt)/(hs||1);e.v[0]*=f;e.v[2]*=f}
    const wish=(I.crouch?3.2:I.ads?4.2:RUN)*(e.load[e.slot]=='mini'?.75:item(e).cls=='melee'?1.08:1);accel(e.v,dx,dz,wish*(e.stimT>0&&e.stimT<=8?1.35:1)*(e.conc>0?.7:1),14,dt)}
   if(e.jumpBuf>0){e.v[1]=JUMP;e.ground=false;e.jumpBuf=0;if(e.slideT>0){stopSlide(e);e.slideT=0;e.slideCd=.1;const b=Math.min(hs+1.2,16)/(hs||1);e.v[0]*=b;e.v[2]*=b}else if(hs>RUN*.9){const b=Math.min(hs*1.045,15)/hs;e.v[0]*=b;e.v[2]*=b}e.jmpK=1;step(e,'jump')}
