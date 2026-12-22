@@ -2640,7 +2640,7 @@ function previewMap(i){if(!Game.S.on){MAP=buildMap(i);R.loadMap()}}
 // ---------- multiplayer (host-authoritative WebRTC data channels via PeerJS cloud broker)
 const MP=(()=>{
  const PID='hexfire-arena-v1-',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',MAXP=5;
- const OPTS={host:'0.peerjs.com',port:443,path:'/',secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}};
+ const OPTS={host:'0.peerjs.com',port:443,path:'/',secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
  const M={mode:null,busy:false,status:'',toast:'',invite:'',joinCode:'',code:'',peer:null,pending:null,host:null,conn:null,guests:[],room:null,myId:0,lobby:false,inGame:false,nextId:100,lastSnap:0,inAcc:0,force:false,timers:[],toastT:0,lastHost:0,hb:0};
  const nm=(s,fb)=>String(s||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,12)||fb||'PLAYER';
  const norm=s=>{s=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(s.startsWith('HX'))s=s.slice(2);return s.slice(0,4)};
