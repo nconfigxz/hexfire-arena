@@ -3343,11 +3343,13 @@ for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventLis
 addEventListener('error',e=>{let d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#600;color:#fff;font:12px monospace;padding:8px';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent='ERROR: '+e.message+' @'+e.lineno+':'+e.colno});
 (()=>{
  if(!/^https?:/.test(location.protocol))return;
- let first=null,shown=false,busy=false;
+ const loaded=Date.parse(document.lastModified); // publish time of the copy now running
+ let shown=false,busy=false;
  async function check(){if(shown||busy||document.hidden)return;busy=true;
   try{const r=await fetch(location.pathname+'?u='+Date.now(),{method:'HEAD',cache:'no-store'});
-   const t=r.ok&&(r.headers.get('last-modified')||r.headers.get('etag'));
-   if(t){if(!first)first=t;else if(t!==first)popup()}}catch(e){}
+   const v=r.ok?Date.parse(r.headers.get('last-modified')):0;
+   let seen=0;try{seen=Number(localStorage.getItem('hx_update_time'))||0}catch(e){}
+   if(v>loaded+1000&&v>seen){try{localStorage.setItem('hx_update_time',v)}catch(e){}popup()}}catch(e){}
   busy=false}
  function popup(){shown=true;const d=document.createElement('div');
   d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;background:#555;border:0;color:#fff;font:14px monospace;padding:18px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;width:max-content;max-width:85vw';
@@ -3356,7 +3358,7 @@ addEventListener('error',e=>{let d=document.getElementById('errbox');if(!d){d=do
   d.querySelector('button').onclick=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);
   for(const n of['pointerdown','touchstart','mousedown','click'])d.addEventListener(n,e=>e.stopPropagation());
   document.body.appendChild(d)}
- check();setInterval(check,60000);document.addEventListener('visibilitychange',check);
+ check();setInterval(check,300000);document.addEventListener('visibilitychange',check);
 })();
 </script>
 </body></html>
