@@ -3279,4 +3279,23 @@ const on=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const sync=()=>{o.style.display=isTouch()&&!on()?'flex':'none';};window.__fsGateSync=sync;
 b.onclick=async()=>{const d=document.documentElement;try{await(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}catch{}try{await screen.orientation.lock('landscape')}catch{}sync()};
 for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,sync);sync()})();
-</script></body></html>
+</script><script>
+(()=>{
+ if(!/^https?:/.test(location.protocol))return;
+ let first=null,shown=false,busy=false;
+ async function check(){if(shown||busy||document.hidden)return;busy=true;
+  try{const r=await fetch(location.pathname+'?u='+Date.now(),{method:'HEAD',cache:'no-store'});
+   const t=r.ok&&(r.headers.get('last-modified')||r.headers.get('etag'));
+   if(t){if(!first)first=t;else if(t!==first)popup()}}catch(e){}
+  busy=false}
+ function popup(){shown=true;const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;background:#555;border:0;color:#fff;font:14px monospace;padding:18px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;width:max-content;max-width:85vw';
+  d.innerHTML='<span>A new version of the game is ready.</span><button style="font:bold 14px monospace;background:#bbb;color:#111;border:0;outline:0;padding:10px 24px">Update</button>';
+  if(document.pointerLockElement)document.exitPointerLock();
+  d.querySelector('button').onclick=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);
+  for(const n of['pointerdown','touchstart','mousedown','click'])d.addEventListener(n,e=>e.stopPropagation());
+  document.body.appendChild(d)}
+ check();setInterval(check,60000);document.addEventListener('visibilitychange',check);
+})();
+</script>
+</body></html>
