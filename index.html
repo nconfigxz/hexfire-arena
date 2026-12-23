@@ -2878,7 +2878,8 @@ const MP=(()=>{
    M.room.players=roster();broadcastHost(roomMsg());refreshLobby();
   }else if(d.t=='inp'&&rec.joined){
    rec.inp={mx:clamp(+d.mx||0,-1,1),mz:clamp(+d.mz||0,-1,1),fire:!!d.fire,jump:!!d.jump,crouch:!!d.crouch,ads:!!d.ads,reload:!!d.reload,melee:!!d.melee,nade:!!d.nade,inspect:!!d.inspect,use:!!d.use,slot:Number.isInteger(d.slot)&&d.slot>=0&&d.slot<=3?d.slot:null,swap:!!d.swap,yaw:Number.isFinite(+d.yaw)?+d.yaw:0,pitch:Number.isFinite(+d.pitch)?clamp(+d.pitch,-1.55,1.55):0};
-   rec.inpT=performance.now();
+   rec.inpT=performance.now();if(d.jump)rec.jq=true;
+   const v3=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite);if(v3(d.p)&&v3(d.v)){rec.inp.p=d.p;rec.inp.v=d.v}
   }else if(d.t=='load'&&rec.joined){
    rec.load=safeLoad(d.load);const S=Game.S,e=rec.ent;
    if(S.on&&e&&(S.count>1||!e.alive))Game.setLoad(e,rec.load);
@@ -2907,7 +2908,9 @@ const MP=(()=>{
    const e=g.ent;if(!e||!S.ents.includes(e))continue;
    const I=g.inp,i=e.inp;
    if(!I||now-(g.inpT||0)>500){i.mx=0;i.mz=0;i.fire=false;i.jump=false;i.crouch=false;i.ads=false;i.reload=false;i.melee=false;i.nade=false;i.inspect=false;i.slot=null;i.swap=false}
-   else{i.mx=I.mx;i.mz=I.mz;i.fire=I.fire;i.jump=I.jump;i.crouch=I.crouch;i.ads=I.ads;i.reload=I.reload;i.melee=I.melee;i.nade=I.nade;i.inspect=I.inspect;i.slot=I.slot;i.swap=I.swap;e.yaw=I.yaw;e.pitch=I.pitch;I.slot=null;I.swap=false;I.inspect=false}
+   else{i.mx=I.mx;i.mz=I.mz;i.fire=I.fire;i.jump=I.jump||!!g.jq;g.jq=false;i.crouch=I.crouch;i.ads=I.ads;i.reload=I.reload;i.melee=I.melee;i.nade=I.nade;i.inspect=I.inspect;i.slot=I.slot;i.swap=I.swap;e.yaw=I.yaw;e.pitch=I.pitch;I.slot=null;I.swap=false;I.inspect=false;
+    if(I.p&&e.alive&&S.count<=0&&Math.hypot(I.p[0]-e.p[0],I.p[1]-e.p[1],I.p[2]-e.p[2])<12)for(let k=0;k<3;k++){e.p[k]=I.p[k];e.v[k]=I.v[k]}
+    I.p=null}
   }
  };
  function packEnt(e){
@@ -2924,7 +2927,9 @@ const MP=(()=>{
  }
  M.hostTick=function(){
   if(M.mode!='host'||!M.inGame)return;
-  const now=performance.now();if(now-M.lastSnap<48)return;M.lastSnap=now;sendSnap();
+  const now=performance.now();
+  for(const g of M.guests)if(g.inpT&&now-g.inpT>300)for(const I of[g.inp,g.ent&&g.ent.inp])if(I){I.mx=I.mz=0;I.jump=I.fire=false}
+  if(now-M.lastSnap<48)return;M.lastSnap=now;sendSnap();
  };
  M.startMatch=function(){
   if(M.mode!='host')return;
@@ -3143,15 +3148,12 @@ const MP=(()=>{
   if(!P.alive||S.over||S.count>0){P._pr=null;return}
   try{
    const tp=P._tp;let q=P._pr;
-   if(!q||(tp&&Math.hypot(tp[0]-q.p[0],tp[1]-q.p[1],tp[2]-q.p[2])>5)){q=P._pr={...P,p:(tp||P.p).slice(),v:P.v.slice(),slideT:0,slideCd:0,wallT:0,runT:0,airT:0,jumpBuf:0,slideSnd:null,hist:[],seen:tp,off:0}}
+   if(!q||(tp&&tp!==q.seen&&![[0,...q.p],...q.hist].some(h=>Math.hypot(tp[0]-h[1],tp[1]-h[2],tp[2]-h[3])<12))){q=P._pr={...P,p:(tp||P.p).slice(),v:P.v.slice(),slideT:0,slideCd:0,wallT:0,runT:0,airT:0,jumpBuf:0,slideSnd:null,hist:[],seen:tp,off:0}}
    q.inp=P.inp;q.yaw=P.yaw;q.pitch=P.pitch;q.slot=P.slot;q.load=P.load;q.adsT=P.adsT;q.alive=true;
    for(let t=Math.min(dt,.1);t>1e-4;t-=1/60)Game.movement(q,Math.min(t,1/60));
-   const now=performance.now();q.hist.push([now,q.p[0],q.p[1],q.p[2]]);while(q.hist.length&&now-q.hist[0][0]>1000)q.hist.shift();
-   // correct only if the host's position is off the path we actually took
-   if(tp&&tp!==q.seen){q.seen=tp;let best=1e9,d=[0,0,0];for(const h of q.hist){const x=tp[0]-h[1],y=tp[1]-h[2],z=tp[2]-h[3],l=Math.hypot(x,y,z);if(l<best){best=l;d=[x,y,z]}}
-    q.off=best>.5?q.off+1:0;
-    if(best>.5){const f=q.off>6?.5:.15;for(let i=0;i<3;i++){q.p[i]+=d[i]*f;for(const h of q.hist)h[i+1]+=d[i]*f}}}
-   for(let i=0;i<3;i++){P.p[i]=q.p[i];P.v[i]=q.v[i]}P.h=q.h;P.ground=q.ground;P.slideT=q.slideT;
+   const now=performance.now();q.hist.push([now,q.p[0],q.p[1],q.p[2]]);while(q.hist.length&&now-q.hist[0][0]>2000)q.hist.shift();
+   q.seen=tp;
+   for(let i=0;i<3;i++){P.p[i]=q.p[i];P.v[i]=q.v[i]}P.h=q.h;P.ground=q.ground;P.slideT=q.slideT;P.wallRun=q.wallRun;P.wallSlide=q.wallSlide;P.wallN=q.wallN;
   }catch(e){P._pr=null}
  }
  M.guestTick=function(dt){
@@ -3162,10 +3164,11 @@ const MP=(()=>{
   input();
   predict(S,P,dt);
   M.inAcc+=dt;
-  if(M.inAcc<1/30&&!M.force)return;
+  if(M.inAcc<1/30&&!M.force&&!!P.inp.jump===!!M.lj)return;
+  M.lj=!!P.inp.jump;
   M.inAcc=0;M.force=false;
   const I=P.inp;
-  send(M.conn,{t:'inp',mx:+I.mx||0,mz:+I.mz||0,fire:!!I.fire,jump:!!I.jump,crouch:!!I.crouch,ads:!!I.ads,reload:!!I.reload,melee:!!I.melee,nade:!!I.nade,inspect:!!I.inspect,use:!!I.use,slot:I.slot??null,swap:!!I.swap,yaw:P.yaw,pitch:P.pitch});
+  send(M.conn,{t:'inp',mx:+I.mx||0,mz:+I.mz||0,fire:!!I.fire,jump:!!I.jump,crouch:!!I.crouch,ads:!!I.ads,reload:!!I.reload,melee:!!I.melee,nade:!!I.nade,inspect:!!I.inspect,use:!!I.use,slot:I.slot??null,swap:!!I.swap,yaw:P.yaw,pitch:P.pitch,p:P._pr?P.p.slice():null,v:P._pr?P.v.slice():null});
   I.slot=null;I.swap=false;I.inspect=false;
  };
  M.onPause=function(){
